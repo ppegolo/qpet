@@ -3,7 +3,7 @@
 Machine-learning electron densities on [PySCF](https://pyscf.org/) molecules.
 
 `qpet` runs [metatomic](https://github.com/metatensor/metatomic) density models,
-such as [PET-ρ-OMol25](https://huggingface.co/lab-cosmo/pet-rho), on a PySCF
+such as [PET-ρ-OMol25 and PET-ρ-SCFBench](https://huggingface.co/lab-cosmo/pet-rho), on a PySCF
 `Mole`, and computes observables from the predicted densities. Lengths are in
 bohr and outputs in atomic units, except for `build_mole` and files (Å).
 
@@ -50,6 +50,11 @@ With the predicted densities, you can:
 - estimate errors from ensembles (`ensembles=True` with
   `pet-rho-omol-gap-llpr`);
 - start a Kohn-Sham calculation from the predicted density.
+
+The PET-ρ-SCFBench models (`pet-rho-scfbench`, `pet-rho-scfbench-etb`, size `l`)
+predict PBE/def2-SVP densities of organic molecules with H, C, N, O, F, P and S
+([paper](https://arxiv.org/abs/2610.31183)); build the `Mole` with
+`basis="def2-svp"` and compare with PBE.
 
 `save_release` writes a released model to disk, as its metatrain checkpoint or,
 for a `.pt` output, as a metatomic export.

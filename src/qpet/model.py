@@ -132,7 +132,8 @@ class DensityModel:
         :param model: released model, see :func:`qpet.get_available_models`:
             ``"pet-rho-omol"`` (density and spin), ``"pet-rho-omol-nospin"``
             (density only), ``"pet-rho-omol-gap-llpr"`` (with the LLPR
-            ensembles).
+            ensembles); ``"pet-rho-scfbench"`` and ``"pet-rho-scfbench-etb"``
+            (PBE/def2-SVP density only, on def2-universal-jfit and etb-2.0).
         :param size: ``"xs"``, ``"s"``, ``"m"``, ``"l"`` or ``"xl"``; by default
             the first released of ``"s"``, ``"m"``, ``"xs"``, ``"l"``, ``"xl"``.
         :param version: ``"1.0.0"``, or ``"latest"`` from the repository (an

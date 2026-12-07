@@ -11,8 +11,12 @@ from pathlib import Path
 from typing import Any
 
 REPO = "lab-cosmo/pet-rho"
-#: auxiliary basis of each model family, matched by name prefix
-AUX_BASIS = {"pet-rho-omol": "def2-universal-jfit"}
+#: auxiliary basis of each model family, matched by the longest name prefix
+AUX_BASIS = {
+    "pet-rho-omol": "def2-universal-jfit",
+    "pet-rho-scfbench": "def2-universal-jfit",
+    "pet-rho-scfbench-etb": "etb:def2-svp:2.0",
+}
 #: preferred sizes when none is requested
 SIZES = ("s", "m", "xs", "l", "xl")
 CHECKPOINT_NAME = re.compile(
@@ -148,7 +152,9 @@ def aux_basis(name: str | None, model: Any) -> str:
     """Auxiliary basis from the model metadata, or from the family of ``name``."""
     basis = model.metadata().extra.get("aux_basis")
     if basis is None and name is not None:
-        basis = next((b for p, b in AUX_BASIS.items() if name.startswith(p)), None)
+        families = [p for p in AUX_BASIS if name.startswith(p)]
+        if families:
+            basis = AUX_BASIS[max(families, key=len)]
     if basis is None:
         raise ValueError(
             f"the auxiliary basis of {name or 'this model'} is unknown: pass aux_basis="
