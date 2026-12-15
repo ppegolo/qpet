@@ -95,6 +95,80 @@ def test_singular_coulomb_metric_is_regularised():
     )
 
 
+@pytest.mark.parametrize("metric", ["coulomb", "overlap"])
+def test_periodic_direction_ignores_wrapping_and_tiles_over_a_supercell(
+    water_ri, metric
+):
+    """Atoms moved by lattice vectors give the same direction, and a 2x1x1
+    supercell gives the cell's direction on each copy, with half the weight."""
+    mol, _, auxmol, _ = water_ri
+    lattice = 15.0 * np.eye(3)
+    d = direction(auxmol, metric, lattice=lattice)
+    coords = mol.atom_coords()
+    coords[1] += lattice[0]
+    coords[2] -= 2 * lattice[2]
+    wrapped = mol.copy()
+    wrapped.set_geom_(coords, unit="Bohr")
+    np.testing.assert_allclose(
+        direction(make_auxmol(wrapped, "def2-svp-jkfit"), metric, lattice=lattice),
+        d,
+        atol=1e-10 * np.abs(d).max(),
+    )
+    atoms = [
+        (mol.atom_symbol(i), mol.atom_coord(i) + shift)
+        for shift in (0.0, lattice[0])
+        for i in range(mol.natm)
+    ]
+    supercell = gto.M(atom=atoms, unit="Bohr", basis=mol.basis, verbose=0)
+    supercell_lattice = lattice * np.array([[2.0], [1.0], [1.0]])
+    np.testing.assert_allclose(
+        direction(
+            make_auxmol(supercell, "def2-svp-jkfit"), metric, lattice=supercell_lattice
+        ),
+        np.concatenate([d, d]) / 2,
+        atol=1e-10 * np.abs(d).max(),
+    )
+
+
+def test_periodic_coulomb_matches_the_pyscf_gamma_point_metric(water_ri):
+    """Same direction as the ``j2c`` of PySCF's range-separated density fitting,
+    which also drops ``G = 0``; the two matrices differ by a multiple of ``q qᵀ``
+    from the Ewald split, which does not move the direction."""
+    from pyscf.pbc import gto as pbcgto
+    from pyscf.pbc.df.rsdf_builder import _RSGDFBuilder
+
+    mol, _, auxmol, _ = water_ri
+    lattice = 15.0 * np.eye(3)
+    cell = pbcgto.M(atom=mol._atom, basis=mol.basis, unit="B", a=lattice, verbose=0)
+    auxcell = pbcgto.M(
+        atom=auxmol._atom,
+        basis=auxmol._basis,
+        unit="B",
+        a=lattice,
+        spin=None,
+        verbose=0,
+    )
+    builder = _RSGDFBuilder(cell, auxcell)
+    builder.build()
+    j2c = np.asarray(builder.get_2c2e(np.zeros((1, 3)))[0]).real
+    q = aux_integrals(auxmol)
+    x = np.linalg.solve(j2c, q)
+    d = direction(auxmol, "coulomb", lattice=lattice)
+    np.testing.assert_allclose(d, x / (q @ x), atol=1e-8 * np.abs(d).max())
+
+
+def test_periodic_coulomb_tends_to_the_isolated_metric(water_ri):
+    """The image and background terms fall off as the inverse cell volume."""
+    _, _, auxmol, _ = water_ri
+    d = direction(auxmol, "coulomb")
+    errors = [
+        np.linalg.norm(direction(auxmol, "coulomb", lattice=size * np.eye(3)) - d)
+        for size in (30.0, 60.0)
+    ]
+    assert errors[1] < errors[0] / 6
+    assert errors[1] < 1e-2 * np.linalg.norm(d)
+
+
 def test_coulomb_atom_uses_one_block_per_species():
     """Two waters: every O (and every H) gets the same one-centre shift."""
     mol = gto.M(

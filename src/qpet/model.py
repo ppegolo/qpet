@@ -165,6 +165,7 @@ class DensityModel:
 
         :param cell: lattice vectors as rows (bohr): the model sees periodic
             neighbours, and the density stays on the atoms of ``mol`` as given.
+            The projection uses the periodic metric (see :mod:`qpet.normalize`).
         """
         return self._predict([mol], cell)[0]
 
@@ -188,12 +189,14 @@ class DensityModel:
         raw = self.backend(mols, cell)
         return [
             self._assemble(
-                mol, {role: raw[name][i] for role, name in self.heads.items()}
+                mol, {role: raw[name][i] for role, name in self.heads.items()}, cell
             )
             for i, mol in enumerate(mols)
         ]
 
-    def _assemble(self, mol: gto.Mole, coeffs: dict[str, np.ndarray]) -> Prediction:
+    def _assemble(
+        self, mol: gto.Mole, coeffs: dict[str, np.ndarray], cell: np.ndarray | None
+    ) -> Prediction:
         auxmol = make_auxmol(mol, self.aux_basis)
         for role, c in coeffs.items():
             if c.shape[-1] != auxmol.nao:
@@ -219,7 +222,8 @@ class DensityModel:
         targets = {"rho": float(mol.nelectron), "spin": float(mol.spin)}
         shift: dict[str, float] = {}
         if self.normalize is not None:
-            d, q = direction(auxmol, self.normalize), aux_integrals(auxmol)
+            d = direction(auxmol, self.normalize, lattice=cell)
+            q = aux_integrals(auxmol)
             for role in ("rho", "spin"):
                 if role not in coeffs:
                     continue

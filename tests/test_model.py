@@ -66,6 +66,21 @@ def test_density_is_projected_to_the_electron_count(water_ri):
     np.testing.assert_allclose(p.rho.coeffs, 0.98 * coeffs + shift * direction(auxmol))
 
 
+def test_periodic_projection_does_not_depend_on_wrapping(water_ri):
+    mol, _, auxmol, coeffs = water_ri
+    cell = 6.0 * np.eye(3)
+    wrapped = mol.copy()
+    coords = mol.atom_coords()
+    coords[1] += cell[0]
+    wrapped.set_geom_(coords, unit="Bohr")
+    model = _model(water_ri, ["rho"], warn_shift=1.0)
+    p, q = model.predict(mol, cell=cell), model.predict(wrapped, cell=cell)
+    np.testing.assert_allclose(q.rho.coeffs, p.rho.coeffs, atol=1e-10)
+    shift = mol.nelectron - aux_integrals(auxmol) @ (0.98 * coeffs)
+    d = direction(auxmol, "coulomb", lattice=cell)
+    np.testing.assert_allclose(p.rho.coeffs, 0.98 * coeffs + shift * d, atol=1e-12)
+
+
 def test_guard_stays_quiet_on_a_small_shift(water_ri):
     model = _model(water_ri, ["rho"], warn_shift=0.05)
     with warnings.catch_warnings():
